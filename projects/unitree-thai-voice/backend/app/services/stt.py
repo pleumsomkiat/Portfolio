@@ -88,7 +88,7 @@ def transcribe_audio(
         # Gate non-speech only. Keep the original waveform, including quiet word
         # endings, rather than cutting the audio into VAD-selected fragments.
         if not len(audio) or not get_speech_timestamps(
-            audio, VadOptions(threshold=0.35, min_speech_duration_ms=150)
+            audio, VadOptions(threshold=0.5, min_speech_duration_ms=200)
         ):
             return ""
         model = get_model()

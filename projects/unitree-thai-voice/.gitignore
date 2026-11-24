@@ -19,14 +19,17 @@ backend/storage/audio/*
 # Native build output
 robot_bridge/build/
 
-# Local tools and private certificates
+# Local tools, generated reports, and private configuration
 tmp/
+output/
 .vscode/
 *.tsbuildinfo
 *.pem
 *.key
 *.pfx
 *.p12
+*.backup.*
+*.before-whisper.*
 .env
 .env.*
 !.env.example

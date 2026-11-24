@@ -11,6 +11,11 @@ from ..knowledge import normalize_text
 RESPONSES_PATH = Path(__file__).resolve().parents[2] / "knowledge" / "responses_th.json"
 NOT_UNDERSTOOD = "ไม่เข้าใจคำถามครับ"
 CANNOT_ANSWER = "ขออภัยครับ ผมยังไม่ทราบคำตอบสำหรับคำถามนี้ครับ"
+SOURCE_REQUEST = re.compile(
+    r"(?:ขอ|พร้อม)?(?:แหล่งอ้างอิง|แหล่งข้อมูล|ที่มาของข้อมูล|ที่มาข้อมูล|ขอที่มา|"
+    r"เอาข้อมูลมาจากไหน|ข้อมูลมาจากไหน|อ้างอิงจากไหน|ลิงก์อ้างอิง|ลิงค์อ้างอิง)(?:ด้วย|หน่อย)?"
+    r"|(?<![a-z0-9])(?:sources?|references?)(?![a-z0-9])"
+)
 
 
 @dataclass(frozen=True)
@@ -99,8 +104,12 @@ def is_generic_company_product_question(message: str, subjects: list[str]) -> bo
 def classify_keyword_reply(message: str) -> KeywordDecision:
     catalog = load_responses()
     question = normalize_text(message)
-    key = question_key(message)
+    requests_sources = SOURCE_REQUEST.search(question) is not None
+    question = SOURCE_REQUEST.sub(" ", question).strip()
+    key = question_key(question)
     if not key:
+        if requests_sources:
+            return KeywordDecision("protected", "ต้องการแหล่งอ้างอิงเรื่องใดครับ กรุณาระบุหัวข้อที่ต้องการครับ")
         return KeywordDecision("protected", NOT_UNDERSTOOD)
 
     known_topic = any(contains_term(question, term) for term in catalog["topics"])
@@ -140,6 +149,8 @@ def classify_keyword_reply(message: str) -> KeywordDecision:
             matches.append(rule)
 
     if not matches:
+        if requests_sources:
+            return KeywordDecision("protected", "ยังไม่มีแหล่งอ้างอิงที่บันทึกไว้สำหรับคำถามนี้ครับ")
         answer = CANNOT_ANSWER if known_topic or recognized_keyword else NOT_UNDERSTOOD
         return KeywordDecision("protected" if protected_topic else "unmatched", answer)
     priority = max(rule.get("priority", 0) for rule in matches)
@@ -148,6 +159,16 @@ def classify_keyword_reply(message: str) -> KeywordDecision:
     # Do not choose an arbitrary intent when several different answers match.
     if len(answers) != 1:
         return KeywordDecision("protected", NOT_UNDERSTOOD, tuple(rule["id"] for rule in selected))
+    if requests_sources:
+        sources = []
+        for rule in selected:
+            for source in [rule.get("source"), *rule.get("sources", [])]:
+                if isinstance(source, str) and source.startswith(("https://", "http://")) and source not in sources:
+                    sources.append(source)
+        if not sources:
+            return KeywordDecision("protected", "ยังไม่มีแหล่งอ้างอิงที่บันทึกไว้สำหรับคำถามนี้ครับ")
+        return KeywordDecision("prepared", "แหล่งอ้างอิงสำหรับข้อมูลที่ถามครับ\n" + "\n".join(sources),
+                               tuple(rule["id"] for rule in selected))
     return KeywordDecision("prepared", answers.pop(), tuple(rule["id"] for rule in selected))
 
 

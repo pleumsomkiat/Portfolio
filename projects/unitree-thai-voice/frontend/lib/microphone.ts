@@ -2,6 +2,10 @@ export type MicrophoneSession = { start(): Promise<void>; stop(): void; abort():
 
 export type MicrophoneInput = { deviceId: string; label: string };
 const INPUT_PREFERENCE = "g1-microphone-device";
+const CALIBRATION_MS = 320;
+const MAX_WAIT_MS = 12_000;
+const RECORDING_LIMIT_MS = 60_000;
+const END_SILENCE_MS = 1600;
 
 export function getPreferredMicrophone(): string {
   try { return window.localStorage.getItem(INPUT_PREFERENCE) ?? ""; }
@@ -14,17 +18,36 @@ export function setPreferredMicrophone(deviceId: string) {
 }
 
 export function createSilenceDetector(startedAt: number) {
+  const backgroundLevels: number[] = [];
+  let speechThreshold: number | undefined;
+  let consecutiveLoudSamples = 0;
   let lastVoiceAt = startedAt;
   let heardVoice = false;
-  return (level: number, now: number): "listening" | "silence" | "empty" | "limit" => {
-    if (level >= 0.008) {
-      heardVoice = true;
-      lastVoiceAt = now;
+  return (level: number, now: number): "calibrating" | "waiting" | "speaking" | "silence" | "empty" | "limit" => {
+    const elapsed = now - startedAt;
+    if (!heardVoice && elapsed >= MAX_WAIT_MS) return "empty";
+    if (elapsed >= RECORDING_LIMIT_MS) return "limit";
+    if (elapsed <= CALIBRATION_MS) {
+      backgroundLevels.push(level);
+      return "calibrating";
     }
-    if (now - startedAt >= 60_000) return "limit";
-    if (!heardVoice && now - startedAt >= 12_000) return "empty";
-    if (heardVoice && now - lastVoiceAt >= 1600) return "silence";
-    return "listening";
+    if (speechThreshold === undefined) {
+      const sorted = backgroundLevels.sort((a, b) => a - b);
+      const background = sorted[Math.floor(sorted.length / 2)] ?? 0;
+      speechThreshold = Math.max(0.008, background * 2.5, background + 0.004);
+    }
+    if (level >= speechThreshold) {
+      consecutiveLoudSamples += 1;
+      // At an 80 ms poll interval, a single click or bump cannot start a turn.
+      if (consecutiveLoudSamples >= 3) {
+        heardVoice = true;
+        lastVoiceAt = now;
+      }
+    } else {
+      consecutiveLoudSamples = 0;
+    }
+    if (!heardVoice) return "waiting";
+    return now - lastVoiceAt >= END_SILENCE_MS ? "silence" : "speaking";
   };
 }
 
@@ -35,7 +58,9 @@ export function createMicrophoneSession(callbacks: {
   onError(message: string): void;
   onInput?(input: MicrophoneInput): void;
   onLevel?(level: number): void;
+  onReadyToSpeak?(): void;
 }, options: { deviceId?: string; autoStop?: boolean } = {}): MicrophoneSession {
+  const autoStop = options.autoStop !== false;
   let stream: MediaStream | null = null;
   let context: AudioContext | null = null;
   let recorder: MediaRecorder | null = null;
@@ -43,6 +68,8 @@ export function createMicrophoneSession(callbacks: {
   let tail: ReturnType<typeof setTimeout> | undefined;
   let finished = false;
   let stopping = false;
+  let speechReady = false;
+  let detectedSpeech = false;
 
   function cleanup() {
     clearInterval(poll);
@@ -65,6 +92,10 @@ export function createMicrophoneSession(callbacks: {
 
   function stop() {
     if (finished || stopping || !recorder) return;
+    if (autoStop && !detectedSpeech) {
+      fail("ยังไม่ได้ยินคำถาม กดไมค์แล้วพูดอีกครั้ง");
+      return;
+    }
     stopping = true;
     clearInterval(poll);
     callbacks.onStopping();
@@ -116,25 +147,37 @@ export function createMicrophoneSession(callbacks: {
           const blob = new Blob(chunks, { type: mime });
           finished = true;
           cleanup();
-          if (blob.size) callbacks.onComplete(blob, extension);
+          if (blob.size && (!autoStop || detectedSpeech)) callbacks.onComplete(blob, extension);
           else callbacks.onError("ยังไม่ได้รับเสียง กรุณากดไมค์แล้วพูดใหม่");
         };
         recorder.onstart = () => {
           if (finished) return;
           callbacks.onStart();
-          const detect = createSilenceDetector(performance.now());
+          const startedAt = performance.now();
+          const detect = createSilenceDetector(startedAt);
           poll = setInterval(() => {
             analyser.getFloatTimeDomainData(samples);
             let energy = 0;
             for (const sample of samples) energy += sample * sample;
             const level = Math.sqrt(energy / samples.length);
             callbacks.onLevel?.(level);
-            const state = detect(level, performance.now());
-            if (state === "limit") stop();
-            else if (options.autoStop !== false) {
-              if (state === "empty") fail("ยังไม่ได้ยินคำถาม กดไมค์แล้วพูดอีกครั้ง");
-              else if (state === "silence") stop();
+            const now = performance.now();
+            if (!autoStop) {
+              if (now - startedAt >= RECORDING_LIMIT_MS) stop();
+              return;
             }
+            const state = detect(level, now);
+            if (state === "calibrating") return;
+            if (state === "empty") {
+              fail("ยังไม่ได้ยินคำถาม กดไมค์แล้วพูดอีกครั้ง");
+              return;
+            }
+            if (!speechReady) {
+              speechReady = true;
+              callbacks.onReadyToSpeak?.();
+            }
+            if (state === "speaking") detectedSpeech = true;
+            if (state === "silence" || state === "limit") stop();
           }, 80);
         };
         recorder.start(250);

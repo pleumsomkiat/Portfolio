@@ -33,6 +33,16 @@ def test_api_uses_fixed_fallbacks_without_llm_calls(client, message, answer):
     assert response.json()["answer"] == answer
 
 
+def test_company_name_from_microphone_returns_a_topic_prompt(client, monkeypatch):
+    transcript = "ออโต ไดแด็กติก"
+    monkeypatch.setattr(main, "transcribe_audio", lambda *args: transcript)
+    response = client.post("/api/transcribe", files={"file": ("question.wav", b"test-input", "audio/wav")})
+    assert response.json() == {"text": transcript}
+    reply = client.post("/api/chat", json={"message": response.json()["text"], "speak": False})
+    assert reply.status_code == 200
+    assert "ด้านไหน" in reply.json()["answer"]
+
+
 def test_transcript_is_preserved_separately_from_keyword_matching(client, monkeypatch):
     transcript = "ทำ อะไร ได้ บ้าง"
     monkeypatch.setattr(main, "transcribe_audio", lambda *args: transcript)

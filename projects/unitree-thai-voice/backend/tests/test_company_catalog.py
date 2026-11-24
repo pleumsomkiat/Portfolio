@@ -12,12 +12,33 @@ from backend.app.services.keyword_reply import (
 
 
 @pytest.mark.parametrize("question", [
+    "ออโต ไดแด็กติก", "ออโตไดแด็กติก", "ออโต้ ไดแด็กติกครับ",
+    "บริษัท ออโต ไดแด็กติก จำกัด", "Auto Didactic", "AUTO-DIDACTIC",
+    "Auto Didactic Co., Ltd.", "บริษัท Auto Didactic Co., Ltd. ค่ะ",
+])
+def test_company_name_alone_asks_which_topic_to_answer(question):
+    decision = classify_keyword_reply(question)
+    assert decision.kind == "prepared"
+    assert decision.rule_ids == ("company_name_prompt",)
+    assert "ด้านไหน" in decision.answer
+    for suggested_question in [
+        "บริษัทก่อตั้งเมื่อไหร่", "บริษัทขายอะไรบ้าง",
+        "บริษัทมีบริการอะไร", "ติดต่อบริษัทอย่างไร",
+    ]:
+        assert suggested_question in decision.answer
+        followup = classify_keyword_reply(suggested_question)
+        assert followup.kind == "prepared"
+        assert followup.rule_ids != ("company_name_prompt",)
+
+
+@pytest.mark.parametrize("question", [
     "ผู้บริหารของบริษัทออโตไดแด็กติกคือใคร",
     "ผู้บริหารคือใคร",
     "ใครเป็นผู้บริหารครับ",
     "กรรมการผู้จัดการคือใคร",
     "ผู้ บริหาร ของ บริษัท คือ ใคร ครับ",
     "Auto Didactic managing director คือใคร",
+    "ผู้บริหารออโต ไดแด็กติกคืออะไร",
 ])
 def test_management_answer_identifies_role_and_dated_evidence(question):
     decision = classify_keyword_reply(question)
@@ -25,15 +46,35 @@ def test_management_answer_identifies_role_and_dated_evidence(question):
     assert decision.rule_ids == ("company_management",)
     assert "ฉัตรชัย สมิตกาญจน์" in decision.answer
     assert "กรรมการผู้จัดการ" in decision.answer
-    assert "4 กันยายน 2569" in decision.answer
+    assert decision.answer.startswith("ผู้บริหารบริษัท ออโต ไดแด็กติก จำกัด คือ")
+    assert "ตามข่าว" not in decision.answer
+    assert "มทร." not in decision.answer
     assert "เจ้าของ" not in decision.answer
 
 
 def test_management_provenance_keeps_publication_date_separate_from_verification():
     rule = next(rule for rule in load_responses()["rules"] if rule["id"] == "company_management")
-    assert rule["source"] == "https://eng.cmu.ac.th/?p=57163"
-    assert date.fromisoformat(rule["source_published_at"]) == date(2026, 9, 4)
+    assert rule["source"] == "https://eng.rmutsv.ac.th/ruts/2026/06/09/25025/คณะวิศวกรรมศาสตร์-มหาว-10/"
+    assert date.fromisoformat(rule["source_published_at"]) == date(2026, 6, 9)
     assert date.fromisoformat(rule["verified_at"]) >= date.fromisoformat(rule["source_published_at"])
+
+
+@pytest.mark.parametrize("question", [
+    "ผู้บริหารบริษัทออโตไดแด็กติกแต่งตั้งมากี่ปี",
+    "ผู้บริหารบริษัทออโตไดแด็กติกเป็นรุ่นที่เท่าไร",
+    "ผู้บริหารบริษัทออโตไดแด็กติกแต่งตั้งมากี่ปี รุ่นที่เท่าไร",
+    "คุณฉัตรชัย สมิตกาญจน์ ได้รับแต่งตั้งเมื่อไหร่",
+    "ฉัตรชัย สมิตกาญจน์ เป็นผู้บริหารรุ่นที่สองหรือเปล่า",
+    "ผู้บริหารบริษัทดำรงตำแหน่งมากี่ปีครับ",
+])
+def test_management_background_answers_only_the_known_parts(question):
+    decision = classify_keyword_reply(question)
+    assert decision.rule_ids == ("company_management_background",)
+    assert decision.answer.startswith("ผู้บริหารบริษัท ออโต ไดแด็กติก จำกัด คือคุณฉัตรชัย สมิตกาญจน์")
+    assert "ปีที่ได้รับแต่งตั้งและลำดับรุ่นของผู้บริหารยังไม่มีข้อมูลยืนยัน" in decision.answer
+    assert "2543" not in decision.answer
+    assert "2569" not in decision.answer
+    assert "ตามข่าว" not in decision.answer
 
 
 @pytest.mark.parametrize("question", [
@@ -41,6 +82,12 @@ def test_management_provenance_keeps_publication_date_separate_from_verification
     "บริษัท ออโต ไดแด็กติก มีผลิตภัณฑ์อะไรบ้างครับ",
     "มีผลิตภัณฑ์อะไรบ้าง",
     "สินค้าของบริษัทมีอะไรบ้าง",
+    "บริษัทออโต ไดแด็กติกมีอะไรบ้าง",
+    "บริษัทออโตไดแด็กติกมีอะไรบ้างครับ",
+    "ออโต้ ไดแด็กติก มีอะไรบ้าง",
+    "Auto Didactic มีอะไรบ้าง",
+    "บริษัทมีอะไรบ้าง",
+    "บริษัทมีชุดฝึกอะไรบ้าง",
 ])
 def test_product_overview_includes_training_fields_and_named_examples(question):
     decision = classify_keyword_reply(question)
@@ -89,6 +136,7 @@ def test_magician_lite_does_not_inherit_magician_tool_capabilities():
     "บริษัทมีผู้ถือหุ้นชื่ออะไร",
     "ใครเป็นเจ้าของบริษัทออโตไดแด็กติก",
     "ใครเป็นเจ้าของบริษัท",
+    "CEO ของบริษัทออโตไดแด็กติกคือใคร",
     "บริษัทมีอีเมลอะไร",
     "DOBOT MG400 ราคาปัจจุบันเท่าไหร่",
     "บริษัทมีสต็อก DOBOT Magician ไหม",
@@ -114,3 +162,51 @@ def test_standalone_product_names_protect_unknown_specs_from_general_ai(product)
 @pytest.mark.parametrize("question", ["AI คืออะไร", "IoT คืออะไร", "พลังงานทดแทนคืออะไร"])
 def test_product_catalog_does_not_protect_generic_science_terms(question):
     assert classify_keyword_reply(question).kind == "unmatched"
+
+
+@pytest.mark.parametrize("question, rule_id, fact", [
+    ("พันธกิจของบริษัทออโตไดแด็กติกคืออะไรครับ", "company_mission", "อุตสาหกรรม 4.0"),
+    ("Auto Didactic เน้นลูกค้ากลุ่มไหน", "company_education_audience", "รัฐและเอกชน"),
+    ("บริษัทผลิตสินค้าเองไหม", "company_manufacturer", "ผู้ผลิตและตัวแทนจำหน่าย"),
+    ("บริษัทมีเทคโนโลยี EV หรือไม่", "company_ev", "EV"),
+    ("บริษัทเกี่ยวข้องกับโลจิสติกส์ไหม", "company_logistics", "โลจิสติกส์"),
+    ("บริษัทมีบริการหลังการขายไหม", "company_aftersales", "ขอบเขตบริการ"),
+    ("บริษัทมีชุดฝึกนิวแมติกส์ไหม", "company_pneumatic", "นิวแมติกส์"),
+    ("บริษัทมีชุดฝึกไฮดรอลิกส์ไหม", "company_hydraulic", "ไฮดรอลิก"),
+    ("บริษัทมีชุดฝึกไฟฟ้าไหม", "company_electrical", "ไฟฟ้า"),
+    ("บริษัทมีชุดฝึกอิเล็กทรอนิกส์ไหม", "company_electronics", "อิเล็กทรอนิกส์"),
+    ("บริษัทมีชุดฝึกเครื่องกลไหม", "company_mechanical", "เครื่องกล"),
+    ("บริษัทมีชุดฝึกเมคคาทรอนิกส์หรือไม่", "company_mechatronics", "Mechatronic Kit"),
+    ("บริษัทมีชุดฝึกพลังงานทดแทนไหม", "company_renewable", "พลังงานทดแทน"),
+    ("บริษัทมีบริการติดตั้งไหม", "company_installation", "ติดตั้ง"),
+    ("บริษัทมีสาธิตการใช้งานไหม", "company_demonstration", "สาธิต"),
+    ("บริษัทเคยอบรม AI และ IoT ไหม", "company_training_topics", "2565"),
+    ("บริษัทเคยส่งมอบ Cobot ที่ไหน", "company_cobot_delivery", "หมู่บ้านจอมบึง"),
+    ("บริษัทเคยส่งมอบห้องปฏิบัติการที่สุรนารีไหม", "company_lab_delivery", "2564"),
+    ("เว็บไซต์ของบริษัทคืออะไร", "company_website", "www.autodidactic.co.th"),
+    ("ขอเบอร์แฟกซ์บริษัทค่ะ", "company_fax", "02-332-9372"),
+    ("บริษัทใช้รหัสไปรษณีย์อะไร", "company_postcode", "10260"),
+    ("บริษัทอยู่เขตอะไร", "company_location_area", "พระโขนง"),
+    ("MPU มีรุ่นอะไรบ้าง", "company_mpu_models", "MPU-B Plus"),
+    ("บริษัทมี MPS สถานีไหนบ้าง", "company_mps_stations", "Drilling"),
+    ("สมัครอบรมกับบริษัทอย่างไร", "company_training_schedule", "02-311-2717"),
+    ("ขอเบอร์โทร บริษัท ออโต ไดแด็กติก", "company_phone", "02-311-2717"),
+])
+def test_expanded_company_questions_select_specific_sourced_answers(question, rule_id, fact):
+    decision = classify_keyword_reply(question)
+    assert decision.kind == "prepared"
+    assert decision.rule_ids == (rule_id,)
+    assert fact in decision.answer
+
+
+@pytest.mark.parametrize("question", [
+    "บริษัท Google มีชุดฝึกไฟฟ้าไหม", "บริษัท ABC มีบริการติดตั้งไหม",
+    "ขอเบอร์แฟกซ์บริษัท Google", "บริษัทอื่นมีเทคโนโลยี EV หรือไม่",
+    "บริษัทออโตไดแด็กติกมีพนักงานกี่คน", "บริษัทออโตไดแด็กติกเปิดอบรมราคาเท่าไหร่",
+    "บริษัท Google มีอะไรบ้าง", "บริษัทอื่นมีอะไรบ้าง",
+    "บริษัท ออโต มีอะไรบ้าง", "บริษัท ABC มีชุดฝึกอะไรบ้าง",
+])
+def test_expanded_catalog_keeps_unknown_company_claims_protected(question):
+    decision = classify_keyword_reply(question)
+    assert decision.kind == "protected"
+    assert decision.answer == CANNOT_ANSWER

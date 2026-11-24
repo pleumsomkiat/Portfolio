@@ -13,7 +13,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: {
 function setup({ unavailable = false } = {}) {
   const requests = [], inputs = [], errors = [], completed = [];
   const intervals = new Set(), timers = new Set();
-  let now = 0, stopped = false, recorder;
+  let now = 0, stopped = false, recorder, inputLevel = 0;
   const track = { stop() { stopped = true; }, label: "USB microphone",
     getSettings() { return { deviceId: "usb-mic" }; } };
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
@@ -30,7 +30,7 @@ function setup({ unavailable = false } = {}) {
   class Context {
     resume() { return Promise.resolve(); }
     close() { return Promise.resolve(); }
-    createAnalyser() { return { fftSize: 2048, getFloatTimeDomainData(samples) { samples.fill(0); } }; }
+    createAnalyser() { return { fftSize: 2048, getFloatTimeDomainData(samples) { samples.fill(inputLevel); } }; }
     createMediaStreamSource() { return { connect() {} }; }
   }
   const exports = {};
@@ -51,7 +51,7 @@ function setup({ unavailable = false } = {}) {
   };
   return { api: exports, requests, inputs, errors, completed, callbacks,
     recorder: () => recorder, stopped: () => stopped,
-    tick(time) { now = time; for (const fn of [...intervals]) fn(); },
+    tick(time, level = 0) { now = time; inputLevel = level; for (const fn of [...intervals]) fn(); },
     flushTail() { for (const fn of [...timers]) { timers.delete(fn); fn(); } },
   };
 }
@@ -62,11 +62,38 @@ test("selected microphone is used and the final audio chunk is kept", async () =
   await session.start();
   assert.equal(env.requests[0].audio.deviceId.exact, "usb-mic");
   assert.equal(env.inputs[0].label, "USB microphone");
+  for (const time of [80, 160, 240, 320]) env.tick(time, 0.015);
+  for (const time of [400, 480, 560]) env.tick(time, 0.07);
   env.recorder().ondataavailable({ data: new Blob(["start-"]) });
   session.stop();
   env.flushTail();
   assert.equal(await env.completed[0].text(), "start-end");
   assert.equal(env.stopped(), true);
+});
+
+test("steady room noise and a single bump do not submit a question", async () => {
+  const env = setup();
+  const session = env.api.createMicrophoneSession(env.callbacks);
+  await session.start();
+  for (let time = 80; time <= 4000; time += 80) {
+    env.tick(time, time === 560 ? 0.2 : 0.018);
+  }
+  assert.equal(env.recorder().state, "recording");
+  assert.equal(env.completed.length, 0);
+  env.tick(12000, 0.018);
+  assert.equal(env.stopped(), true);
+  assert.equal(env.completed.length, 0);
+});
+
+test("pressing stop before speaking discards the recording", async () => {
+  const env = setup();
+  const session = env.api.createMicrophoneSession(env.callbacks);
+  await session.start();
+  session.stop();
+  env.flushTail();
+  assert.equal(env.completed.length, 0);
+  assert.equal(env.stopped(), true);
+  assert.match(env.errors[0], /ยังไม่ได้ยินคำถาม/);
 });
 
 test("diagnostic recording waits for manual stop even without detected sound", async () => {

@@ -153,6 +153,24 @@
 .userMessage { color: #fff; background: linear-gradient(135deg, #2c78ff, #1f5ced); border: 1px solid #4b8aff66; border-bottom-right-radius: 7px; }
 .aiMessage { color: #eef4fc; background: linear-gradient(135deg, #21334a, #1a2b40); border: 1px solid #3b526b; border-top-left-radius: 7px; }
 .userMessage p, .aiMessage p { margin: 0; line-height: 1.8; font-size: 16px; white-space: pre-wrap; }
+.waiPreview { display: inline-grid; width: 84px; height: 50px; place-items: center; font-size: 36px; line-height: 1; }
+.waiPreview > span { grid-area: 1 / 1; }
+.waiLeftHand, .waiRightHand { opacity: 0; font-size: 27px; }
+.waiLeftHand { --hand-offset: -24px; }
+.waiRightHand { --hand-offset: 24px; }
+@keyframes waiRaiseHands {
+  0% { opacity: 1; transform: translate(var(--hand-offset), 10px); }
+  78% { opacity: 1; transform: translate(0, -5px); }
+  100% { opacity: 0; transform: translate(0, -5px); }
+}
+@keyframes waiJoinHands {
+  0%, 68% { opacity: 0; transform: translateY(-5px); }
+  100% { opacity: 1; transform: translateY(-5px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waiLeftHand, .waiRightHand { animation: waiRaiseHands 680ms ease-in-out both; }
+  .waiJoinedHands { animation: waiJoinHands 680ms ease-in-out both; }
+}
 
 .replay { display: inline-flex; align-items: center; align-self: flex-start; gap: 9px; min-width: 0; margin-top: 11px; padding: 2px 0; border: none; border-radius: 5px; color: #88a8d2; background: transparent; font-size: 13px; font-weight: 400; line-height: 1.6; cursor: pointer; text-align: left; }
 .replay svg { flex-shrink: 0; width: 23px; height: 23px; stroke: currentColor; stroke-width: 1.5; }

@@ -1,35 +1,19 @@
 # Unitree G1 / R1 Thai Voice Chatbot
 
-เว็บสนทนาภาษาไทยสำหรับโครงการ Unitree G1 และ R1 ใช้ Next.js, FastAPI, faster-whisper, Ollama และ Edge TTS
+เว็บแชตภาษาไทยที่ใช้ Next.js และ FastAPI ถอดเสียงด้วย faster-whisper ใช้คำตอบที่เตรียมไว้หรือ Ollama แล้วอ่านคำตอบด้วย Edge TTS
 
-## ความสามารถ
+- [ติดตั้งและเริ่มใช้งาน](README.th.md) ใช้ Ubuntu 22.04, Python 3.10 และ Node.js 20.9 ขึ้นไป ตั้งค่าจาก `backend/.env.example` และ `frontend/.env.example`
+- [จุดเริ่มต้นสำหรับทำ R1 ต่อ](README.th.md#ส่งต่อเพื่อพัฒนา-r1) ใช้เว็บและระบบเสียงร่วมกันได้ ส่วนไคลเอนต์ส่งเสียงกับท่าทางต้องตรวจตามรุ่นย่อยของ R1
+- [ซ้อมท่าสวัสดีในตัวจำลอง](simulator/README.md) มีท่าที่เซฟเป็น JSON และคลิปตัวอย่างใน `backend/data`
 
-- รับคำถามผ่านข้อความหรือไมโครโฟน แสดงข้อความที่ถอดได้และเล่นเสียงตอบภาษาไทย
-- โหมด Hybrid ใช้คำตอบที่ยืนยันไว้สำหรับข้อมูลบริษัท/G1/R1 และใช้ AI สำหรับคำถามทั่วไป
-- ฐานข้อมูล R1 ครอบคลุม 11 หัวข้อ แยกรายละเอียด R1 AIR, R1 และ R1 EDU พร้อมแหล่งข้อมูลและวันที่ตรวจสอบ
-- หน้าเลือกไมค์และแถบระดับเสียงสำหรับตรวจการรับเสียง
+บน Windows เปิดเว็บและ backend จากโฟลเดอร์โปรเจกต์ด้วย PowerShell
 
-## เริ่มใช้งาน
-
-ใช้ Ubuntu 22.04, Python 3.10 และ Node.js 20.9 ขึ้นไป ติดตั้งและตั้งค่าตาม [คู่มือภาษาไทย](README.th.md) โดยสร้างไฟล์ backend/.env และ frontend/.env.local จากไฟล์ตัวอย่างตามต้องการ
-
-เปิด backend จากโฟลเดอร์นี้
-
-```bash
-bash scripts/run_backend.sh
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/server.ps1 -Action Start -Wait
 ```
 
-เปิด frontend ในอีก terminal
+เปิด <http://localhost:3000> แล้วลองพูด “สวัสดี G1” หรือ “R1 สูงเท่าไหร่” เว็บจะรอให้เสียงดังเกินเสียงพื้นหลังต่อเนื่องก่อนส่งไปตรวจเสียงพูด
 
-```bash
-bash scripts/run_frontend.sh
-```
+การส่งเสียงออกลำโพงหุ่นยังรอตรวจบนเครื่องจริง ตั้ง `ROBOT_AUDIO_ENABLED=false` ไว้ระหว่างทดสอบเว็บ ตัวจำลองและท่าไหว้ในเว็บใช้สำหรับดูตัวอย่างบนคอม
 
-เข้า http://localhost:3000 แล้วลองถาม “R1 สูงเท่าไหร่” หรือ “G1 ทำอะไรได้บ้าง”
-
-## สถานะ
-
-เพิ่มข้อมูล R1 วันที่ 17 พฤศจิกายน 2569 ชุดทดสอบ backend 195 รายการผ่าน
-การส่งเสียงออกลำโพง G1 และ R1 ยังรอทดสอบกับหุ่นจริง และตั้ง ROBOT_AUDIO_ENABLED=false เป็นค่าเริ่มต้น
-
-อ้างอิงงานใน [Issue #1](https://github.com/pleumsomkiat/Portfolio/issues/1)
+ความคืบหน้าเพิ่มเติมอยู่ใน [PROJECT_STATUS.md](PROJECT_STATUS.md) และ [Issue #1](https://github.com/pleumsomkiat/Portfolio/issues/1)

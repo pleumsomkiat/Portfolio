@@ -56,7 +56,8 @@ def test_general_questions_use_local_model_without_company_context(ollama, quest
     assert "INCIDENTAL COMPANY DOCUMENT" not in payload["messages"][0]["content"]
     assert "ไม่มีเครื่องมือค้นเว็บสด" in payload["messages"][0]["content"]
     assert payload["messages"][0]["content"] == GENERAL_SYSTEM_PROMPT
-    for term in ("Unitree", "G1", "หุ่นยนต์", "ออโต", "Didactic", "ลำโพง"):
+    assert payload["messages"][0]["content"].startswith("คุณคือ Unitree G1 ")
+    for term in ("หุ่นยนต์", "ออโต", "Didactic", "ลำโพง"):
         assert term not in payload["messages"][0]["content"]
 
 
@@ -85,6 +86,10 @@ def test_ollama_thinking_option_is_only_sent_when_configured(ollama, think):
     ("G1 สูงเท่าไหร่", "132"),
     ("บริษัทอยู่ที่ไหน", "สุขุมวิท 62/1"),
     ("สวัสดีครับ", "สวัสดีครับ"),
+    ("ออโต ไดแด็กติก", "ด้านไหน"),
+    ("บริษัทออโต ไดแด็กติกมีอะไรบ้าง", "DOBOT"),
+    ("ผู้บริหารออโต ไดแด็กติกคืออะไร", "ฉัตรชัย สมิตกาญจน์"),
+    ("ผู้บริหารบริษัทออโตไดแด็กติกแต่งตั้งมากี่ปี", "ยังไม่มีข้อมูลยืนยัน"),
 ])
 def test_prepared_questions_bypass_general_model(ollama, question, expected):
     assert expected in asyncio.run(generate_reply(question, hybrid_settings()))

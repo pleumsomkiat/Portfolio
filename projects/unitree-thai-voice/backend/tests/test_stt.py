@@ -51,6 +51,25 @@ def test_general_conversation_has_no_implicit_company_prompt(monkeypatch, config
     assert result == "วันนี้อยากกินข้าวอะไรดี"
 
 
+@pytest.mark.parametrize("configured_hotwords, expected_hotwords", [
+    ("", None), ("   ", None), ("  คำเฉพาะที่กำหนด  ", "คำเฉพาะที่กำหนด"),
+])
+def test_greeting_transcription_uses_only_explicit_hotwords(monkeypatch, configured_hotwords, expected_hotwords):
+    settings = Settings(_env_file=None, stt_language="th", stt_hotwords=configured_hotwords)
+    monkeypatch.setattr(stt, "get_settings", lambda: settings)
+    monkeypatch.setattr(stt, "get_speech_timestamps", lambda *args: [{"start": 0, "end": 16000}])
+
+    class Model:
+        def transcribe(self, audio, **options):
+            assert options["initial_prompt"] is None
+            assert options["hotwords"] == expected_hotwords
+            assert options["condition_on_previous_text"] is False
+            return iter([SimpleNamespace(text=" ฮัลโหล ")]), None
+
+    monkeypatch.setattr(stt, "get_model", lambda: Model())
+    assert stt.transcribe_audio(wav_bytes(np.ones(16000) * 0.02), ".wav") == "ฮัลโหล"
+
+
 @pytest.mark.parametrize("text, expected", [
     ("จีวันทำอะไรได้บ้าง", "G1ทำอะไรได้บ้าง"),
     ("จี วัน ทำอะไรได้บ้าง", "G1 ทำอะไรได้บ้าง"),
