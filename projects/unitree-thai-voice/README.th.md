@@ -19,14 +19,11 @@ scripts/        ตรวจเครื่องมือ เครือข่
 
 ผลทดสอบและงานค้างล่าสุด: [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
-ซ้อมท่า “สวัสดี” และแก้ท่าต่อได้ตาม [คู่มือตัวจำลอง](simulator/README.md)
-
 ## ส่งต่อเพื่อพัฒนา R1
 
 - ใช้หน้าเว็บ การถอดเสียง โหมด Hybrid และ Edge TTS ร่วมกันได้ มีข้อมูล R1 อยู่แล้วใน `backend/knowledge/unitree_r1.md` และตัวอย่างคำถามใน `backend/knowledge/responses_th.json`
 - หากจะแยกเว็บเป็น R1 ให้ปรับชื่อและคำตอบแนะนำตัวใน `frontend/app/page.tsx`, `backend/app/services/ai.py` และกฎ `greeting` / `assistant_name` ใน `backend/knowledge/responses_th.json`
 - `robot_bridge` ปัจจุบันใช้ไคลเอนต์เสียงของ G1 ถ้าต้องการให้เสียงออกจาก R1 ให้ตรวจ API ตามรุ่นย่อยและเฟิร์มแวร์ของ R1 ก่อนเลือกวิธีเชื่อมต่อ
-- ไฟล์ท่าสวัสดีใน `backend/data` เป็นท่าจำลองของ G1 ใช้ดูเป็นต้นแบบแล้วจัดท่าใหม่บนโมเดล R1
 
 ## 1) เตรียม Ubuntu/WSL
 

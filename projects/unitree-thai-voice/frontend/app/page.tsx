@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createMicrophoneSession, getPreferredMicrophone, type MicrophoneSession } from "../lib/microphone";
 import styles from "./voice.module.css";
 
-type Message = { role: "user" | "assistant"; text: string; audioUrl?: string; waiPreview?: boolean };
+type Message = { role: "user" | "assistant"; text: string; audioUrl?: string };
 type ChatResponse = {
   answer: string;
   audio_url: string | null;
@@ -14,7 +14,6 @@ type ChatResponse = {
 
 // Use the web server's proxy so phones never call their own localhost:8000.
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
-const WAI_COMMAND = "สวัสดี";
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -104,8 +103,6 @@ export default function Home() {
       setStatus("คำถามยาวเกินไป กรุณาถามครั้งละไม่เกิน 2,000 ตัวอักษร");
       return;
     }
-    const shouldShowWai = message.normalize("NFC").includes(WAI_COMMAND);
-
     busyRef.current = true;
     setBusy(true);
     setMessages((old) => [...old, { role: "user", text: message }]);
@@ -135,10 +132,6 @@ export default function Home() {
         await playAnswer(audioUrl);
       } else {
         setStatus(data.audio_status);
-      }
-      // play() settles when playback starts or when the browser cannot play the reply.
-      if (shouldShowWai) {
-        setMessages((old) => old.map((item) => item === reply ? { ...item, waiPreview: true } : item));
       }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "เกิดข้อผิดพลาด");
@@ -236,13 +229,6 @@ export default function Home() {
                 <div className={styles.messageContent}>
                 <div className={message.role === "user" ? styles.userMessage : styles.aiMessage}>
                 <strong className={styles.srOnly}>{message.role === "user" ? "คุณ" : "G1"}</strong>
-                {message.waiPreview && (
-                  <span className={styles.waiPreview} aria-hidden="true">
-                    <span className={styles.waiLeftHand}>🫸</span>
-                    <span className={styles.waiRightHand}>🫷</span>
-                    <span className={styles.waiJoinedHands}>🙏</span>
-                  </span>
-                )}
                 <p>{message.text}</p>
                 </div>
                 {message.audioUrl && (
